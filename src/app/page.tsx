@@ -1,65 +1,161 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useMemo, useState } from "react";
+import { getBestMove } from "@/lib/api";
+
+function clampInt(v: string) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.floor(n);
+}
+
+export default function Page() {
+  const [curPits, setCurPits] = useState<number[]>([4, 4, 4, 4, 4, 4]);
+  const [oppPits, setOppPits] = useState<number[]>([4, 4, 4, 4, 4, 4]);
+  const [curStore, setCurStore] = useState(0);
+  const [oppStore, setOppStore] = useState(0);
+
+  const [bestMove, setBestMove] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const apiBase = useMemo(() => process.env.NEXT_PUBLIC_API_BASE_URL, []);
+
+  async function onSolve() {
+    setLoading(true);
+    setErr(null);
+    try {
+      const res = await getBestMove({
+        cur_pits: curPits,
+        cur_store: curStore,
+        opp_pits: oppPits,
+        opp_store: oppStore,
+        max_depth: 10,
+        time_limit_sec: 0.4,
+      });
+      setBestMove(res.best_move_index);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "Unknown error");
+      setBestMove(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <main style={{ padding: 24, fontFamily: "system-ui" }}>
+      <h1 style={{ fontSize: 24, fontWeight: 700 }}>Mancala AI (Next.js)</h1>
+      <p style={{ opacity: 0.75 }}>
+        Backend: <code>{apiBase ?? "(not set)"}</code>
+      </p>
+
+      <section style={{ marginTop: 18 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600 }}>You (cur)</h2>
+        <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
+          {curPits.map((v, i) => (
+            <label key={i} style={{ display: "grid", gap: 4 }}>
+              <span style={{ fontSize: 12, opacity: 0.7 }}>pit {i}</span>
+              <input
+                value={v}
+                onChange={(e) => {
+                  const nv = clampInt(e.target.value);
+                  setCurPits((prev) => prev.map((x, idx) => (idx === i ? nv : x)));
+                }}
+                inputMode="numeric"
+                style={{
+                  width: 72,
+                  padding: "8px 10px",
+                  border: "1px solid #ccc",
+                  borderRadius: 10,
+                  outline: bestMove === i ? "2px solid #2563eb" : "none",
+                }}
+              />
+            </label>
+          ))}
+          <label style={{ display: "grid", gap: 4 }}>
+            <span style={{ fontSize: 12, opacity: 0.7 }}>store</span>
+            <input
+              value={curStore}
+              onChange={(e) => setCurStore(clampInt(e.target.value))}
+              inputMode="numeric"
+              style={{
+                width: 72,
+                padding: "8px 10px",
+                border: "1px solid #ccc",
+                borderRadius: 10,
+              }}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </label>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section style={{ marginTop: 18 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600 }}>Opponent (opp)</h2>
+        <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
+          {oppPits.map((v, i) => (
+            <label key={i} style={{ display: "grid", gap: 4 }}>
+              <span style={{ fontSize: 12, opacity: 0.7 }}>pit {i}</span>
+              <input
+                value={v}
+                onChange={(e) => {
+                  const nv = clampInt(e.target.value);
+                  setOppPits((prev) => prev.map((x, idx) => (idx === i ? nv : x)));
+                }}
+                inputMode="numeric"
+                style={{
+                  width: 72,
+                  padding: "8px 10px",
+                  border: "1px solid #ccc",
+                  borderRadius: 10,
+                }}
+              />
+            </label>
+          ))}
+          <label style={{ display: "grid", gap: 4 }}>
+            <span style={{ fontSize: 12, opacity: 0.7 }}>store</span>
+            <input
+              value={oppStore}
+              onChange={(e) => setOppStore(clampInt(e.target.value))}
+              inputMode="numeric"
+              style={{
+                width: 72,
+                padding: "8px 10px",
+                border: "1px solid #ccc",
+                borderRadius: 10,
+              }}
+            />
+          </label>
+        </div>
+      </section>
+
+      <div style={{ marginTop: 18, display: "flex", gap: 10, alignItems: "center" }}>
+        <button
+          onClick={onSolve}
+          disabled={loading}
+          style={{
+            padding: "10px 14px",
+            borderRadius: 12,
+            border: "1px solid #111",
+            background: loading ? "#eee" : "#fff",
+            cursor: loading ? "not-allowed" : "pointer",
+            fontWeight: 600,
+          }}
+        >
+          {loading ? "Thinking..." : "Get Best Move"}
+        </button>
+
+        {bestMove !== null && (
+          <div>
+            👉 Best move: <b>pit {bestMove}</b>
+          </div>
+        )}
+      </div>
+
+      {err && (
+        <p style={{ marginTop: 10, color: "crimson" }}>
+          Error: {err}
+        </p>
+      )}
+    </main>
   );
 }
